@@ -13,7 +13,9 @@ pub type Strategy = Vec<i8>;
 pub fn random_strategy(len: usize, seed: &mut u64) -> Strategy {
     let mut s = Vec::with_capacity(len);
     for _ in 0..len {
-        *seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        *seed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         let val = (*seed >> 33) % 3;
         s.push((val as i8) - 1); // -1, 0, or +1
     }
@@ -206,14 +208,19 @@ impl TransferMatrix {
 
         for i in 0..n {
             for j in 0..n {
-                let experiment = TransferExperiment::new(domains[i].clone(), domains[j].clone(), budget)
-                    .with_seed(seed + (i as u64 * n as u64 + j as u64) * 1000);
+                let experiment =
+                    TransferExperiment::new(domains[i].clone(), domains[j].clone(), budget)
+                        .with_seed(seed + (i as u64 * n as u64 + j as u64) * 1000);
                 let result = experiment.run();
                 scores[i][j] = result.transfer_gain();
             }
         }
 
-        Self { domain_names, scores, n }
+        Self {
+            domain_names,
+            scores,
+            n,
+        }
     }
 
     /// Get the transfer score from domain i to domain j.
@@ -233,7 +240,11 @@ impl TransferMatrix {
                 }
             }
         }
-        if count == 0 { 0.0 } else { total / count as f64 }
+        if count == 0 {
+            0.0
+        } else {
+            total / count as f64
+        }
     }
 
     /// Diagonal scores (same-domain transfer).
@@ -273,8 +284,8 @@ pub struct BaselineComparison {
 impl BaselineComparison {
     /// Run a baseline comparison for a single source→target transfer.
     pub fn run(source: &Domain, target: &Domain, budget: usize, seed: u64) -> Self {
-        let experiment = TransferExperiment::new(source.clone(), target.clone(), budget)
-            .with_seed(seed);
+        let experiment =
+            TransferExperiment::new(source.clone(), target.clone(), budget).with_seed(seed);
         let result = experiment.run();
 
         let mut scores = vec![
@@ -284,7 +295,11 @@ impl BaselineComparison {
         ];
         scores.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
 
-        let transferred_rank = scores.iter().position(|(name, _)| *name == "transferred").unwrap() + 1;
+        let transferred_rank = scores
+            .iter()
+            .position(|(name, _)| *name == "transferred")
+            .unwrap()
+            + 1;
 
         Self {
             transferred_fitness: result.transferred_fitness,
@@ -337,9 +352,18 @@ impl TransferMetrics {
             };
         }
 
-        let positive_count = results.iter().filter(|r| r.classification() == TransferClass::Positive).count();
-        let negative_count = results.iter().filter(|r| r.classification() == TransferClass::Negative).count();
-        let neutral_count = results.iter().filter(|r| r.classification() == TransferClass::Neutral).count();
+        let positive_count = results
+            .iter()
+            .filter(|r| r.classification() == TransferClass::Positive)
+            .count();
+        let negative_count = results
+            .iter()
+            .filter(|r| r.classification() == TransferClass::Negative)
+            .count();
+        let neutral_count = results
+            .iter()
+            .filter(|r| r.classification() == TransferClass::Neutral)
+            .count();
 
         let mean_gain = results.iter().map(|r| r.transfer_gain()).sum::<f64>() / total as f64;
 
@@ -372,8 +396,9 @@ impl TransferMetrics {
         for i in 0..n {
             for j in 0..n {
                 if i != j {
-                    let experiment = TransferExperiment::new(domains[i].clone(), domains[j].clone(), budget)
-                        .with_seed(seed + (i as u64 * n as u64 + j as u64) * 1000);
+                    let experiment =
+                        TransferExperiment::new(domains[i].clone(), domains[j].clone(), budget)
+                            .with_seed(seed + (i as u64 * n as u64 + j as u64) * 1000);
                     results.push(experiment.run());
                 }
             }
@@ -387,10 +412,29 @@ impl TransferMetrics {
 
 impl fmt::Display for TransferMetrics {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(f, "TransferMetrics ({} experiments):", self.total_experiments)?;
-        writeln!(f, "  Positive: {:.1}% ({})", self.positive_rate * 100.0, self.positive_count)?;
-        writeln!(f, "  Negative: {:.1}% ({})", self.negative_rate * 100.0, self.negative_count)?;
-        writeln!(f, "  Neutral:  {:.1}% ({})", self.neutral_rate * 100.0, self.neutral_count)?;
+        writeln!(
+            f,
+            "TransferMetrics ({} experiments):",
+            self.total_experiments
+        )?;
+        writeln!(
+            f,
+            "  Positive: {:.1}% ({})",
+            self.positive_rate * 100.0,
+            self.positive_count
+        )?;
+        writeln!(
+            f,
+            "  Negative: {:.1}% ({})",
+            self.negative_rate * 100.0,
+            self.negative_count
+        )?;
+        writeln!(
+            f,
+            "  Neutral:  {:.1}% ({})",
+            self.neutral_rate * 100.0,
+            self.neutral_count
+        )?;
         writeln!(f, "  Mean transfer gain: {:.4}", self.mean_transfer_gain)?;
         write!(f, "  Transfer ratio: {:.4}", self.transfer_ratio)
     }
@@ -420,8 +464,8 @@ impl StatisticalTest {
         let mut rng = seed;
 
         // Get the observed transfer gain
-        let experiment = TransferExperiment::new(source.clone(), target.clone(), budget)
-            .with_seed(rng);
+        let experiment =
+            TransferExperiment::new(source.clone(), target.clone(), budget).with_seed(rng);
         let observed = experiment.run();
         let observed_gain = observed.transfer_gain();
         rng = rng.wrapping_add(1);
@@ -437,7 +481,10 @@ impl StatisticalTest {
         }
 
         // Compute two-sided p-value
-        let extreme_count = null_dist.iter().filter(|&&g| g.abs() >= observed_gain.abs()).count();
+        let extreme_count = null_dist
+            .iter()
+            .filter(|&&g| g.abs() >= observed_gain.abs())
+            .count();
         let p_value = (extreme_count + 1) as f64 / (permutations + 1) as f64;
 
         Self {
@@ -462,9 +509,12 @@ impl StatisticalTest {
             return 0.0;
         }
         let mean = self.null_mean();
-        let variance = self.null_distribution.iter()
+        let variance = self
+            .null_distribution
+            .iter()
             .map(|x| (x - mean).powi(2))
-            .sum::<f64>() / (self.null_distribution.len() - 1) as f64;
+            .sum::<f64>()
+            / (self.null_distribution.len() - 1) as f64;
         variance.sqrt()
     }
 }
@@ -475,17 +525,25 @@ impl StatisticalTest {
 pub fn diverse_domains(len: usize) -> Vec<Domain> {
     vec![
         Domain::new("sum-positive", len, |s| s.iter().map(|&x| x as f64).sum()),
-        Domain::new("sum-negative", len, |s| s.iter().map(|&x| -(x as f64)).sum()),
-        Domain::new("abs-sum", len, |s| s.iter().map(|&x| (x as f64).abs()).sum()),
-        Domain::new("squared", len, |s| s.iter().map(|&x| (x as f64) * (x as f64)).sum()),
+        Domain::new("sum-negative", len, |s| {
+            s.iter().map(|&x| -(x as f64)).sum()
+        }),
+        Domain::new("abs-sum", len, |s| {
+            s.iter().map(|&x| (x as f64).abs()).sum()
+        }),
+        Domain::new("squared", len, |s| {
+            s.iter().map(|&x| (x as f64) * (x as f64)).sum()
+        }),
         Domain::new("alternating", len, |s| {
-            s.iter().enumerate()
+            s.iter()
+                .enumerate()
                 .map(|(i, &x)| if i % 2 == 0 { x as f64 } else { -(x as f64) })
                 .sum()
         }),
         Domain::new("weighted-front", len, |s| {
             let n = s.len();
-            s.iter().enumerate()
+            s.iter()
+                .enumerate()
                 .map(|(i, x)| (n - i) as f64 * (*x as f64))
                 .sum()
         }),
@@ -493,7 +551,9 @@ pub fn diverse_domains(len: usize) -> Vec<Domain> {
             s.iter().map(|&x| if x == 0 { 2.0 } else { -1.0 }).sum()
         }),
         Domain::new("extremes", len, |s| {
-            s.iter().map(|&x| if x == 1 || x == -1 { 3.0 } else { 0.0 }).sum()
+            s.iter()
+                .map(|&x| if x == 1 || x == -1 { 3.0 } else { 0.0 })
+                .sum()
         }),
     ]
 }
@@ -524,7 +584,10 @@ mod tests {
         let d = Domain::new("sum-positive", 4, |s| s.iter().map(|&x| x as f64).sum());
         let (strategy, fitness) = d.train(1000, &mut 42);
         assert_eq!(strategy.len(), 4);
-        assert!(fitness > 0.0, "Training should find a positive-fitness strategy");
+        assert!(
+            fitness > 0.0,
+            "Training should find a positive-fitness strategy"
+        );
     }
 
     #[test]
@@ -570,7 +633,10 @@ mod tests {
         let d = Domain::new("test", 3, |s| s.iter().map(|&x| x as f64).sum());
         let exp = TransferExperiment::new(d.clone(), d, 100);
         let result = exp.run();
-        assert!((result.transfer_gain() - (result.transferred_fitness - result.scratch_fitness)).abs() < 1e-10);
+        assert!(
+            (result.transfer_gain() - (result.transferred_fitness - result.scratch_fitness)).abs()
+                < 1e-10
+        );
     }
 
     // --- TransferMatrix tests ---
@@ -637,7 +703,10 @@ mod tests {
         let domains = diverse_domains(3);
         let (metrics, _) = TransferMetrics::analyze_domains(&domains, 200, 42);
         assert!(metrics.total_experiments > 0);
-        assert!((metrics.positive_rate + metrics.negative_rate + metrics.neutral_rate - 1.0).abs() < 1e-10);
+        assert!(
+            (metrics.positive_rate + metrics.negative_rate + metrics.neutral_rate - 1.0).abs()
+                < 1e-10
+        );
     }
 
     #[test]
@@ -647,8 +716,11 @@ mod tests {
         let (metrics, _) = TransferMetrics::analyze_domains(&domains, 500, 42);
         // The key finding: transfer should be roughly neutral
         // Mean transfer gain should be close to 0
-        assert!(metrics.transfer_ratio > 0.5 && metrics.transfer_ratio < 2.0,
-            "Transfer ratio should be near 1.0, got {}", metrics.transfer_ratio);
+        assert!(
+            metrics.transfer_ratio > 0.5 && metrics.transfer_ratio < 2.0,
+            "Transfer ratio should be near 1.0, got {}",
+            metrics.transfer_ratio
+        );
     }
 
     #[test]
@@ -688,13 +760,18 @@ mod tests {
         // Between unrelated domains, transfer gain should not be significant
         let d1 = Domain::new("abs", 4, |s| s.iter().map(|&x| (x as f64).abs()).sum());
         let d2 = Domain::new("alt", 4, |s| {
-            s.iter().enumerate().map(|(i, &x)| if i % 2 == 0 { x as f64 } else { -(x as f64) }).sum()
+            s.iter()
+                .enumerate()
+                .map(|(i, &x)| if i % 2 == 0 { x as f64 } else { -(x as f64) })
+                .sum()
         });
         let test = StatisticalTest::run(&d1, &d2, 200, 500, 42);
         // For unrelated domains, we expect non-significance (p > 0.05)
         // This is the core finding: neutral transfer
-        assert!(test.p_value > 0.01 || !test.significant,
-            "Transfer between unrelated domains should not be consistently significant");
+        assert!(
+            test.p_value > 0.01 || !test.significant,
+            "Transfer between unrelated domains should not be consistently significant"
+        );
     }
 
     // --- Integration test: full cross-domain experiment ---
@@ -712,7 +789,13 @@ mod tests {
 
         // The NEUTRAL finding: rates should be roughly balanced
         // No single class should dominate overwhelmingly
-        assert!(metrics.positive_rate < 0.8, "Positive rate should not be overwhelmingly high");
-        assert!(metrics.negative_rate < 0.8, "Negative rate should not be overwhelmingly high");
+        assert!(
+            metrics.positive_rate < 0.8,
+            "Positive rate should not be overwhelmingly high"
+        );
+        assert!(
+            metrics.negative_rate < 0.8,
+            "Negative rate should not be overwhelmingly high"
+        );
     }
 }
