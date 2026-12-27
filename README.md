@@ -1,10 +1,10 @@
 # Strategy Transfer
 
-**Strategy transfer** tests whether ternary strategies — sequences of {-1, 0, +1} choices optimized in one domain — generalize to different domains. This crate runs controlled transfer experiments: train a strategy on a source domain, apply it to a target domain, and compare against training from scratch. The key finding: cross-domain transfer is **neutral** — no positive or negative transfer.
+**Strategy transfer** tests whether ternary strategies — sequences of {-1, 0, +1} choices optimized in one domain — generalize to different domains. This crate runs controlled transfer experiments: train a strategy on a source domain, apply it to a target domain, and compare against training from scratch. The outcome depends on the pair of domains: it can be positive, neutral or negative.
 
 ## Why It Matters
 
-In machine learning, "transfer learning" is the holy grail — train once, deploy everywhere. But does this hold for ternary strategies? If a strategy that wins in domain A also wins in domain B, we've found a universal strategy. If it fails, the domains require different approaches. This crate answers that question rigorously: for ternary strategy spaces, transfer is neutral (transfer_gain ≈ 0), meaning domain-specific training is necessary and cross-domain shortcuts don't work. This negative result is scientifically valuable — it tells us that ternary strategies encode domain-specific structure rather than generic optimization heuristics. The finding constrains the γ + η = C theory: competence C is domain-dependent, not a universal quantity.
+If a strategy found in domain A also scores well in domain B, search time can be saved. This crate lets you measure that for your own fitness functions. The results describe those functions and this random search only; for example, a strategy trained to maximise the sum of its choices does badly in a domain that maximises the negated sum.
 
 ## How It Works
 
@@ -22,7 +22,7 @@ struct Domain {
 }
 ```
 
-Each domain maps a length-n ternary vector to a scalar reward. Example domains: needle-in-haystack (one optimal strategy), gradient (reward proportional to match count), multi-modal (several peaks).
+Each domain maps a length-n ternary vector to a scalar reward. `diverse_domains(len)` returns eight examples such as `sum-positive`, `sum-negative`, `alternating` and `zero-bonus`.
 
 ### Training Protocol
 
@@ -50,7 +50,9 @@ Each domain maps a length-n ternary vector to a scalar reward. Example domains: 
 | `relative_transfer_gain` | (f_transfer − f_scratch) / f_scratch | Normalized gain |
 | `random_baseline` | Best random strategy on target | Floor performance |
 
-Transfer gain ≈ 0 means the transferred strategy is no better than random on the new domain — the learned structure doesn't transfer.
+Transfer gain is measured against the best of N random strategies, not against one random strategy. `StatisticalTest` asks the second question: does the transferred strategy score differently from a single random one? Its p-value is two-sided and assumes nothing about the shape of the scores.
+
+With a budget of zero, or when no candidate has a finite score, the score is NaN ("not known"), the class is `Unknown` and the rank is 0.
 
 ### Complexity
 
@@ -63,11 +65,11 @@ Transfer gain ≈ 0 means the transferred strategy is no better than random on t
 ```rust
 use strategy_transfer::{Domain, random_strategy, TransferResult};
 
-fn source_fitness(s: &[i8]) -> f64 {
+fn source_fitness(s: &Vec<i8>) -> f64 {
     s.iter().filter(|&&x| x == 1).count() as f64
 }
 
-fn target_fitness(s: &[i8]) -> f64 {
+fn target_fitness(s: &Vec<i8>) -> f64 {
     s.iter().filter(|&&x| x == -1).count() as f64
 }
 
@@ -91,9 +93,23 @@ fn main() {
     };
 
     println!("Transfer gain: {:.4}", result.transfer_gain());
-    // Expected: ~0.0 (neutral transfer)
+    // Negative here: the two domains reward different choices.
 }
 ```
+
+## Install
+
+```bash
+cargo add strategy-transfer
+```
+
+Published versions are listed on crates.io (see crates.io).
+
+## Version history
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+## Development
 
 ```bash
 cargo build
@@ -111,10 +127,6 @@ cargo test
 | `TransferResult` | `transfer_gain()` | Absolute transfer gain |
 | `TransferResult` | `relative_transfer_gain()` | Normalized gain |
 | `random_strategy` | `(len, seed)` | LCG-based random ternary vector |
-
-## Architecture Notes
-
-Strategy Transfer validates a crucial property of the γ + η = C framework: competence C is **domain-specific**. A strategy that maximizes γ (constructive choices) in one domain does not generalize — the avoidance patterns (η) that work in one reward landscape are noise in another. The neutral transfer result means the fleet must train per-domain; it cannot shortcut via transfer. See [ARCHITECTURE.md](https://github.com/SuperInstance/SuperInstance/blob/main/ARCHITECTURE.md).
 
 ## References
 
